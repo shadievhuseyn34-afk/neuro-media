@@ -1,0 +1,41 @@
+name: Render NEURO MEDIA
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - story.json
+      - render.py
+      - .github/workflows/render.yml
+permissions:
+  contents: read
+concurrency:
+  group: neuro-media-render
+  cancel-in-progress: false
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install free render tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg fonts-dejavu-core
+          python -m pip install piper-tts pillow
+      - name: Download Russian voice
+        run: |
+          curl --fail --location --retry 3 --output ru_RU-dmitri-medium.onnx https://huggingface.co/rhasspy/piper-voices/resolve/main/ru/ru_RU/dmitri/medium/ru_RU-dmitri-medium.onnx
+          curl --fail --location --retry 3 --output ru_RU-dmitri-medium.onnx.json https://huggingface.co/rhasspy/piper-voices/resolve/main/ru/ru_RU/dmitri/medium/ru_RU-dmitri-medium.onnx.json
+      - name: Render and validate MP4
+        run: python render.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: neuro-media-video
+          path: |
+            output/*.mp4
+            output/report.json
+          if-no-files-found: error
+          retention-days: 7
